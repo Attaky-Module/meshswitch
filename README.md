@@ -6,7 +6,7 @@
 
   <h2>MeshSwitch</h2>
 
-  <h4>Meshtastic and WadaMesh on one LoRa Pager</h4>
+  <h4>Meshtastic and WadaMesh on one Attaky device</h4>
 
   <p>
     <img src="https://img.shields.io/badge/board-Attaky_Core_1.0-C0252B?style=flat-square" alt="Attaky Core 1.0" />
@@ -35,10 +35,9 @@ MeshSwitch installs Meshtastic and WadaMesh in one go, and you pick one each tim
 
 MeshSwitch needs Core: ESP32 1.0 and one of these radio modules:
 
+- **LoRa / GPS 1.0**
 - **LoRa Pager 1.0**
 - **LoRa Pager 1W 1.0**
-
-It is not made for the Junior models with LoRa / GPS 1.0.
 
 ## Install
 
