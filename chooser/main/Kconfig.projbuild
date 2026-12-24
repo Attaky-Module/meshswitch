@@ -1,0 +1,15 @@
+menu "MeshSwitch chooser"
+    config CHOOSER_SERIAL_KEYS
+        bool "Accept keys over the serial port"
+        default n
+        help
+            u, d, s: UP, DOWN, SELECT. 0, 1: tap a card. For tests only: a phone or desktop client
+            that opens the port sends bytes of its own, and those must not pick a firmware.
+    config CHOOSER_BOOT_TEST
+        bool "Boot chain test build"
+        default n
+        select CHOOSER_SERIAL_KEYS
+        help
+            Restarts and crashes on purpose during the first install, and counts chooser runs in NVS
+            for the probe firmware. Never ship this.
+endmenu

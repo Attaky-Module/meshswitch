@@ -1,0 +1,13 @@
+# Name,     Type, SubType,  Offset,   Size
+# Frozen after the first release: moving anything here loses user data on update.
+chsel,      data, 0x40,     0x9000,   0x1000
+otadata,    data, ota,      0xE000,   0x2000
+chooser,    app,  test,     0x10000,  0x80000
+Meshtastic, app,  ota_0,    0x90000,  0x480000
+WadaMesh,   app,  ota_1,    0x510000, 0x490000
+spiffs,     data, 0x83,     0x9A0000, 0x100000
+wadafs,     data, 0x82,     0xAA0000, 0x180000
+nvs,        data, nvs,      0xC20000, 0x10000
+wadanvs,    data, nvs,      0xC30000, 0x10000
+tiles,      data, 0x83,     0xC40000, 0x3B0000
+coredump,   data, coredump, 0xFF0000, 0x10000

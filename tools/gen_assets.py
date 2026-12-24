@@ -1,0 +1,152 @@
+"""Draw every text and icon of the chooser and write them out as C tables (needs Pillow)."""
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+CORE = ROOT / "components/chooser_core"
+FONT = ROOT / "tools/font/Montserrat-Medium.ttf"
+M_POWERED = Image.open(ROOT / "tools/logo/m-powered.png").convert("RGBA")   # 4x
+W, H, SS = 320, 240, 4
+BG, CARD, CARD_ON, TEXT, LINE = "#111111", "#1B1B1D", "#2A2A2D", "#F2F2F2", "#3A3A3D"
+BOX = (8, 42, 311, 111)
+MARGIN, CORNER = 2, 14
+SLICE = 2 * CORNER + 1
+ICON, ICON_SIZE = (BOX[0] + 11, BOX[1] + 11), 50
+NAMES = ("Meshtastic", "WadaMesh")
+
+# id, text, x, y, size, anchor. Texts used on both cards are placed on the first one.
+TEXTS = [("NONE", "", 0, 0, 12, "lm"),
+         ("BRAND", "MeshSwitch", 310, 22, 12, "rm"),
+         ("CHOOSE", "Choose firmware", 10, 21, 20, "lm")]
+TEXTS += [(f"STARTING_{i}", f"Starting {n}...", 10, 21, 20, "lm") for i, n in enumerate(NAMES)]
+TEXTS += [(f"NAME_{i}", n, 78, 67 + 76 * i, 20, "lm") for i, n in enumerate(NAMES)]
+TEXTS += [("NETWORK_0", "For Meshtastic networks", 78, 90, 14, "lm"),
+          ("NETWORK_1", "For MeshCore networks", 78, 166, 14, "lm"),
+          ("DAMAGED", "Damaged. Can't start.", 78, 90, 14, "lm"),
+          ("LAST_USED", "Last used", 299, 67, 12, "rm")]
+TEXTS += [(name, value, 160, 202, 14, "mm") for name, value in
+          [("KEYS", "UP / DOWN: move     SELECT: start"),
+           ("BAD_0", "Meshtastic needs to be reinstalled."),
+           ("BAD_1", "WadaMesh needs to be reinstalled."),
+           ("BOTH_BAD", "Both need to be reinstalled.")]
+          + [(f"COUNT_{i}_{s}", f"Starting {n} in {s} s") for i, n in enumerate(NAMES) for s in range(1, 6)]]
+TEXTS += [(name, value, 160, 220, 14, "mm") for name, value in
+          [("EVERY_POWER_ON", "You can change it at every power-on."),
+           ("STOP_TIMER", "Press UP or DOWN to stop the timer."),
+           ("OR_TAP", "Or tap one on the screen."),
+           ("REFLASH", "Flash MeshSwitch again from the store.")]]
+
+
+def s(*v):
+    return [x * SS for x in v]
+
+
+def meshtastic(img, x, y, faded):
+    logo = M_POWERED.convert("RGB")
+    if faded:
+        logo = Image.blend(logo, Image.new("RGB", logo.size, CARD), 0.65)
+    box = 47 * SS
+    img.paste(logo, (x * SS + (box - logo.width) // 2, y * SS + (box - logo.height) // 2), M_POWERED)
+
+
+def wadamesh(img, x, y, faded):
+    d = ImageDraw.Draw(img)
+    pale, ink, dot = ("#4A4B4D", "#1B1B1D", "#2B5F5A") if faded else ("#F4F6F8", "#171A21", "#19B5A5")
+    d.rounded_rectangle(s(x, y, x + 46, y + 46), 9 * SS, fill=pale)
+    cx = [x + 7, x + 15, x + 23, x + 31, x + 39]
+    top, mid, bot = y + 13, y + 23, y + 33
+    for a, b in (((0, mid), (1, top)), ((1, top), (2, mid)), ((2, mid), (3, top)), ((3, top), (4, mid)),
+                 ((0, mid), (1, bot)), ((1, bot), (2, mid)), ((2, mid), (3, bot)), ((3, bot), (4, mid))):
+        d.line(s(cx[a[0]], a[1], cx[b[0]], b[1]), fill=ink, width=3 * SS)
+    for i, py in ((0, mid), (1, top), (1, bot), (2, mid), (3, top), (3, bot), (4, mid)):
+        d.ellipse(s(cx[i] - 2.6, py - 2.6, cx[i] + 2.6, py + 2.6), fill=dot)
+
+
+def card(on, paint=None, faded=False):
+    big = Image.new("RGB", (W * SS, H * SS), BG)
+    d = ImageDraw.Draw(big)
+    d.rounded_rectangle(s(*BOX), 10 * SS, fill=CARD_ON if on else CARD, outline=TEXT if on else LINE,
+                        width=(2 if on else 1) * SS)
+    if paint:
+        paint(big, BOX[0] + 12, BOX[1] + 12, faded)
+    return big.resize((W, H), Image.LANCZOS)
+
+
+def rgb565(pixels):
+    return [(r >> 3) << 11 | (g >> 2) << 5 | b >> 3 for r, g, b in pixels]
+
+
+def crop(img, x, y, w, h):
+    return rgb565(img.crop((x, y, x + w, y + h)).convert("RGB").getdata())
+
+
+def card_slice(on):
+    x0, y0 = BOX[0] - MARGIN, BOX[1] - MARGIN
+    x1, y1 = BOX[2] + 1 + MARGIN, BOX[3] + 1 + MARGIN
+    xs = [*range(x0, x0 + CORNER), 160, *range(x1 - CORNER, x1)]
+    ys = [*range(y0, y0 + CORNER), 76, *range(y1 - CORNER, y1)]
+    img = card(on)
+    return rgb565([img.getpixel((x, y)) for y in ys for x in xs])
+
+
+def words(values, form):
+    rows = [", ".join(form % v for v in values[i:i + 16]) for i in range(0, len(values), 16)]
+    return ",\n    ".join(rows)
+
+
+def main():
+    data, entries = [], []
+    for name, value, x, y, size, anchor in TEXTS:
+        img = Image.new("L", (W, H), 0)
+        if value:
+            ImageDraw.Draw(img).text((x, y), value, font=ImageFont.truetype(str(FONT), size), fill=255, anchor=anchor)
+        x0, y0, x1, y1 = img.getbbox() or (0, 0, 0, 0)
+        assert (x0 > 0 and x1 < W) or not value, value
+        a = [(v * 15 + 127) // 255 for v in img.crop((x0, y0, x1, y1)).getdata()] if value else []
+        entries.append(f"[UI_TEXT_{name}] = {{{x0}, {y0}, {x1 - x0}, {y1 - y0}, {len(data)}}},")
+        a += [0] * (len(a) % 2)
+        data += [a[i] | a[i + 1] << 4 for i in range(0, len(a), 2)]
+
+    note = "// Generated by tools/gen_assets.py. Do not edit.\n"
+    ids = "\n".join(f"    UI_TEXT_{t[0]}," for t in TEXTS)
+    (CORE / "include/ui_assets.h").write_text(f"""{note}#pragma once
+
+#include <stdint.h>
+
+enum {{
+{ids}
+    UI_TEXT_COUNT,
+}};
+
+typedef struct {{
+    uint16_t x, y, w, h;
+    uint32_t data;   // offset into UI_TEXT_DATA, 4-bit alpha, low nibble first
+}} ui_text_t;
+
+#define UI_CARD_MARGIN {MARGIN}
+#define UI_CARD_CORNER {CORNER}
+#define UI_CARD_SLICE  {SLICE}
+#define UI_ICON_X      {ICON[0]}
+#define UI_ICON_Y      {ICON[1]}
+#define UI_ICON_SIZE   {ICON_SIZE}
+
+extern const ui_text_t UI_TEXTS[UI_TEXT_COUNT];
+extern const uint8_t   UI_TEXT_DATA[];
+extern const uint16_t  UI_CARD[2][UI_CARD_SLICE * UI_CARD_SLICE];           // [selected]
+extern const uint16_t  UI_ICONS[2][2][2][UI_ICON_SIZE * UI_ICON_SIZE];     // [slot][faded][selected]
+""")
+    cards = ",\n".join("{" + words(card_slice(on), "0x%04X") + "}" for on in (False, True))
+    icons = ",\n".join("{" + ",\n".join("{" + ",\n".join(
+        "{" + words(crop(card(on, paint, faded), *ICON, ICON_SIZE, ICON_SIZE), "0x%04X") + "}" for on in (False, True))
+        + "}" for faded in (False, True)) + "}" for paint in (meshtastic, wadamesh))
+    (CORE / "ui_assets.c").write_text(
+        note + '#include "ui_assets.h"\n\nconst ui_text_t UI_TEXTS[UI_TEXT_COUNT] = {\n    '
+        + "\n    ".join(entries) + "\n};\n\nconst uint8_t UI_TEXT_DATA[] = {\n    " + words(data, "0x%02X")
+        + "};\n\nconst uint16_t UI_CARD[2][UI_CARD_SLICE * UI_CARD_SLICE] = {\n" + cards
+        + "};\n\nconst uint16_t UI_ICONS[2][2][2][UI_ICON_SIZE * UI_ICON_SIZE] = {\n" + icons + "};\n")
+    print(f"{len(TEXTS)} texts, {len(data)} bytes; icons {8 * 2 * ICON_SIZE ** 2} bytes")
+
+
+if __name__ == "__main__":
+    main()
